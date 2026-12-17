@@ -401,6 +401,9 @@ class FridgeCard extends HTMLElement {
     this._pendingBoxes = undefined;
     this._draft = null;
     this._saveError = null;
+    // _build() replaces the shadow DOM, so the status row's cached key must
+    // be invalidated before _refreshAll() repopulates the new row.
+    this._statusRowKey = null;
     this._build();
     if (this._hass) this._refreshAll();
   }
