@@ -246,7 +246,9 @@ function fieldValue(extractFn, description) {
 
 function fieldMarker(key, value, manual) {
   // Strip brackets so the value can't break out of the [[key:...]] marker.
-  return `[[${key}${manual ? "m" : ""}:${String(value).replace(/[[\]]/g, "")}]]`;
+  // fridge-core reads a single line. Fold only whitespace containing a line break.
+  const text = String(value).replace(/[[\]]/g, "").replace(/\s+/g, (ws) => /[\r\n]/.test(ws) ? " " : ws);
+  return `[[${key}${manual ? "m" : ""}:${text}]]`;
 }
 
 function stripField(re, description) {
@@ -1707,10 +1709,7 @@ class FridgeCard extends HTMLElement {
     if (note) parts.push(fieldMarker("note", note, true));
     if (existingConf) parts.push(`[[conf:${existingConf}]]`);
     for (const box of boxes) parts.push(boxMarker(box));
-    if (brand) {
-      // Strip brackets so the value can't break out of the [[brand:...]] marker.
-      parts.push(`[[brand:${brand.replace(/[[\]]/g, "")}]]`);
-    }
+    if (brand) parts.push(fieldMarker("brand", brand, false));
     if (sideDoor) parts.push("[[sidedoor:1]]");
     if (freezer) parts.push("[[freezer:1]]");
     const description = parts.join(" ");
@@ -1838,7 +1837,7 @@ class FridgeCard extends HTMLElement {
     if (note) parts.push(fieldMarker("note", note.value, note.manual));
     if (conf) parts.push(`[[conf:${conf}]]`);
     for (const box of boxes) parts.push(boxMarker(box));
-    if (brand) parts.push(`[[brand:${brand.replace(/[[\]]/g, "")}]]`);
+    if (brand) parts.push(fieldMarker("brand", brand, false));
     if (sideDoor) parts.push("[[sidedoor:1]]");
     if (freezer) parts.push("[[freezer:1]]");
 

@@ -1,6 +1,6 @@
 // Run with: node --test test/
 // Loads fridge-card.js in a stubbed browser-ish context and exercises the
-// edit-form switching logic (issue #37) without a DOM.
+// edit-form switching and item updates without a DOM.
 const test = require("node:test");
 const assert = require("node:assert");
 const fs = require("node:fs");
@@ -54,6 +54,41 @@ const base = () => [
   { uid: "a", summary: "Milk", description: "", due: null },
   { uid: "b", summary: "Eggs", description: "", due: null },
 ];
+
+function captureUpdate(card) {
+  card._config = { todo_entity: "todo.fridge" };
+  card._fetchItems = async () => {};
+  card._hass = {
+    callService: async (_domain, _service, payload) => {
+      card._items.find((item) => item.uid === payload.item).description = payload.description;
+    },
+  };
+}
+
+test("saving folds line breaks in note and brand without changing single-line spacing", async () => {
+  const items = base();
+  const { card, ctx } = makeCard(items, "a", {
+    name: "Milk", qty: "2  bottles", cond: "opened", sideDoor: true,
+    note: "use [first] \n  tomorrow", brand: "North\r\n[Farm]",
+  });
+  captureUpdate(card);
+  await card._saveItemOnce("a", card._itemsEl.querySelector(".item-editing"));
+  const { description } = items[0];
+  assert.strictEqual(description,
+    "[[qtym:2  bottles]] [[condm:opened]] [[notem:use first tomorrow]] [[brand:North Farm]] [[sidedoor:1]]");
+  assert.strictEqual(ctx.extractNote(description).value, "use first tomorrow");
+  assert.strictEqual(ctx.extractBrand(description), "North Farm");
+});
+
+test("decrementing quantity rewrites legacy multiline markers on one line", async () => {
+  const items = base();
+  items[0].description = "[[qty:3]] [[cond:sealed]] [[note:use\rsoon]] [[brand:North\nFarm]] [[freezer:1]]";
+  const { card } = makeCard(items, null, {});
+  captureUpdate(card);
+  await card._decrementQtyOnce("a");
+  assert.strictEqual(items[0].description,
+    "[[qtym:2]] [[cond:sealed]] [[note:use soon]] [[brand:North Farm]] [[freezer:1]]");
+});
 
 test("clean edit form switches without prompting", () => {
   const { card, ctx } = makeCard(base(), "a", { name: "Milk" }, false);
